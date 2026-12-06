@@ -7,6 +7,7 @@ import Settings_file from "../services/Settings_file.js"
 import Project_openElectronWindow from "../model/Project_openElectronWindow.js"
 import ProjectLog from "../model/ProjectLog.js";
 import ReorderProject from "../model/ReorderProject.js";
+import ProjectShortcut from "../model/ProjectShortcut.js";
 
 export function registerProjectRoutes() {
 
@@ -124,6 +125,10 @@ export function registerProjectRoutes() {
 
   ipcMain.handle('POST:/ctl_project_reorderProjects', async (event, data = {}) => {
     return await ReorderProject.reorder(data.orderedIds);
+  });
+
+  ipcMain.handle('POST:/ctl_project_createShortcut', async (event, data = {}) => {
+    return ProjectShortcut.createDesktopShortcut(data);
   });
 
 }

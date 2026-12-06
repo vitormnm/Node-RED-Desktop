@@ -8,6 +8,7 @@ A cross-platform desktop application that bundles Node-RED and Node.js in a sing
 - **Automatic Crash Recovery**: Automatically restarts failed or crashed instances with back-off delay (configurable via `autoRestart` option).
 - **Embedded & External Browsing**: Open Node-RED editor and dashboard in custom Electron windows or the system's default browser.
 - **Windows Service Wrapper**: Install and run the application as a Windows service at system boot using the bundled WinSW.
+- **Desktop Shortcuts & CLI Launch**: Generate Windows desktop shortcuts per project from the UI or launch via CLI parameters (`--project`, `--mode`, `--fullscreen`, `--start`, `--stop`).
 - **High-Availability Redundancy**: Primary/Secondary redundancy mode using UDP heartbeat synchronization for automatic failover.
 - **Per-Instance Logging**: Capture and save daily rotating stdout/stderr logs for every instance.
 - **Secure Admin Authentication**: Protect instances using custom bcrypt-hashed credentials stored in configuration.

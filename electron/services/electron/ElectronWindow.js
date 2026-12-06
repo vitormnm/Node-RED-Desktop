@@ -37,6 +37,11 @@ class ElectronWindow {
                     winde.maximize();
                 }
                 winde.show();
+                if (winde.isMinimized()) {
+                    winde.restore();
+                }
+                winde.focus();
+                winde.moveTop();
             }
         };
 
@@ -47,9 +52,17 @@ class ElectronWindow {
             setTimeout(showWindow, 100);
         });
 
-        // Fallback in case of loading error
-        winde.webContents.once('did-fail-load', () => {
-            showWindow();
+        // Fallback in case of loading error: retry once if server is still starting up
+        winde.webContents.once('did-fail-load', (event, errorCode) => {
+            if (errorCode === -102 /* ERR_CONNECTION_REFUSED */) {
+                setTimeout(() => {
+                    if (!winde.isDestroyed()) {
+                        winde.loadURL(iURL);
+                    }
+                }, 800);
+            } else {
+                showWindow();
+            }
         });
 
         if (this.#isDev) {
@@ -57,6 +70,7 @@ class ElectronWindow {
         }
 
         winde.loadURL(iURL);
+        return winde;
 
         // Captures when the page attempts to prevent unloading
         winde.webContents.on("will-prevent-unload", (event) => {

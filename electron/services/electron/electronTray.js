@@ -14,7 +14,7 @@ export default async function () {
     const __filename = fileURLToPath(import.meta.url);
     const __dirname = path.dirname(__filename);
 
-    app.once("ready", async (ev) => {
+    const setupTray = async () => {
         const settings_file = await Settings_file.getFile();
 
         const tooltip = settings_file.app.name;
@@ -58,7 +58,13 @@ export default async function () {
             show: false,
             webPreferences: { offscreen: true },
         });
-    });
+    };
+
+    if (app.isReady()) {
+        await setupTray();
+    } else {
+        app.once("ready", setupTray);
+    }
 
     function buildRendererUrl(iPage) {
         const isDev = process.env.NODE_ENV === "dev";

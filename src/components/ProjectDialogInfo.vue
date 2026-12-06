@@ -67,7 +67,7 @@
     <div class="action-group">
       <div class="action-group-label">Open</div>
 
-      <div class="d-flex align-center flex-wrap" style="gap: 16px;">
+      <div class="d-flex align-center flex-wrap" style="gap: 8px;">
         <v-btn
           class="action-btn"
           size="small"
@@ -75,6 +75,14 @@
           prepend-icon="mdi-folder-open"
           @click="emit('open-action', 'open_folder')"
         >Open Folder</v-btn>
+        <v-btn
+          v-if="isWindows"
+          class="action-btn"
+          size="small"
+          color="grey"
+          prepend-icon="mdi-link-variant-plus"
+          @click="emit('open-shortcut')"
+        >Create Shortcut</v-btn>
         <v-checkbox
           v-model="fullscreen"
           label="Open local window in fullscreen"
@@ -149,8 +157,9 @@ defineProps({
   }
 });
 
-const emit = defineEmits(["open-action", "confirm-delete"]);
+const emit = defineEmits(["open-action", "confirm-delete", "open-shortcut"]);
 
+const isWindows = window.api?.isWindows ? window.api.isWindows() : false;
 const fullscreen = ref(false);
 
 function formatRam(bytes) {

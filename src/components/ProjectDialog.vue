@@ -58,6 +58,7 @@
             :submit-label="submitLabel"
             @open-action="onButtonOpenEditor"
             @confirm-delete="confirmDelete(local)"
+            @open-shortcut="shortcutDialog = true"
           />
 
           <ProjectDialogSettings
@@ -111,6 +112,11 @@
       </v-card-actions>
     </v-card>
   </v-dialog>
+  <ProjectShortcutDialog
+    v-model="shortcutDialog"
+    :project-name="local.name"
+    :project-description="local.description"
+  />
 </template>
 
 <script setup>
@@ -120,6 +126,7 @@ import ProjectDialogSettings from "@/components/ProjectDialogSettings.vue";
 import ProjectDialogInfo from "@/components/ProjectDialogInfo.vue";
 import ProjectDialogLog from "@/components/ProjectDialogLog.vue";
 import ProjectDialogPreviewPanel from "@/components/ProjectDialogPreviewPanel.vue";
+import ProjectShortcutDialog from "@/components/ProjectShortcutDialog.vue";
 
 const props = defineProps({
   modelValue: Boolean,
@@ -504,6 +511,7 @@ function onButtonOpenEditor(action, fullscreen = false) {
 
 const deleteDialog = ref(false);
 const selectedToDelete = ref(null);
+const shortcutDialog = ref(false);
 
 function confirmDelete(item) {
   selectedToDelete.value = item;

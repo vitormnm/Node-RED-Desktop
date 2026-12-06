@@ -2,7 +2,7 @@
 ; SEE THE DOCUMENTATION FOR DETAILS ON CREATING INNO SETUP SCRIPT FILES!
 
 #define MyAppName "Node-RED-Desktop"
-#define MyAppVersion "5.0.9"
+#define MyAppVersion "5.0.10"
 #define MyAppPublisher "vitor miao"
 #define MyAppURL "https://vitormiao.com/"
 #define MyAppExeName "NodeRedDesktop.exe"
@@ -37,7 +37,7 @@ ChangesAssociations=yes
 DisableProgramGroupPage=false
 ; Uncomment the following line to run in non administrative install mode (install for current user only.)
 ;PrivilegesRequired=lowest
-OutputBaseFilename=Node-RED-5.0.9-Desktop-2.7
+OutputBaseFilename=Node-RED-5.0.10-Desktop-2.8
 Compression=lzma
 SolidCompression=yes
 WizardStyle=modern

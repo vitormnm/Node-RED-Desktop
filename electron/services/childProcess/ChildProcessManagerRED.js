@@ -26,6 +26,10 @@ class ChildProcessManagerRED {
 
   constructor() { }
 
+  disableStartupWindow() {
+    this.#initStartupProjectWindow = false;
+  }
+
   // inicia todos os workers
   async startAll() {
     const settings_read = await Settings_file.getFile();

@@ -6,17 +6,21 @@ import ChildProcessManagerRED from "./services/childProcess/ChildProcessManagerR
 import electronTray from "./services/electron/electronTray.js";
 import windowMain from "./services/electron/windowMain.js";
 import Settings_file from "./services/Settings_file.js";
+import CommandLineService from "./services/commandLine/CommandLineService.js";
 
 import { fileURLToPath } from 'url';
 async function start() {
 
   await app.whenReady();
-  await windowMain();
+  const isPrimary = await windowMain();
+  if (!isPrimary) {
+    return;
+  }
 
   // IMPORTA MÓDULOS DINAMICAMENTE (boa prática no Electron ESM)
   const { default: redudancy } = await import("./services/redundancy/redundacy.js");
   const { registerProjectRoutes } = await import("./ipc-handlers/project.js");
-   const { registerSettingsRoutes } = await import("./ipc-handlers/settings.js");
+  const { registerSettingsRoutes } = await import("./ipc-handlers/settings.js");
   const { default: Logger } = await import("./services/Logger.js");
 
   Logger.info("starting application");
@@ -24,12 +28,25 @@ async function start() {
   //Check file and projects patch
   await Settings_file.initCheckFile();
 
+  // If CLI parameter --project was provided, disable default startupProjectWindow
+  if (CommandLineService.hasProjectArg(process.argv)) {
+    ChildProcessManagerRED.disableStartupWindow();
+  }
+
   //Verified redundancy and start node-red server
   redudancy();
 
   //Controllers view config
   registerProjectRoutes();
   registerSettingsRoutes();
+
+  // Always initialize system tray for the application
+  await electronTray();
+
+  // Handle CLI parameters on initial startup to open the requested project window
+  if (CommandLineService.hasProjectArg(process.argv)) {
+    await CommandLineService.handleArgs(process.argv);
+  }
   
   Logger.info("application started");
 
@@ -47,9 +64,6 @@ app.on("certificate-error", (event, webContents, url, error, certificate, callba
 
 // inicia o app
 start();
-
-// tray precisa ser chamado depois de app.whenReady()
-electronTray();
 
 // eventos
 app.on("before-quit", () => {

@@ -23,6 +23,7 @@
 11. [Build & Packaging](#11-build--packaging)
 12. [Coding Conventions](#12-coding-conventions)
 13. [Important Constraints & Gotchas](#13-important-constraints--gotchas)
+14. [Command-Line Parameters & Desktop Shortcuts](#14-command-line-parameters--desktop-shortcuts)
 
 ---
 
@@ -85,6 +86,8 @@ Node-RED-Desktop/
 │       ├── childProcess/
 │       │   ├── ChildProcessManagerRED.js   # Manages forked Node-RED workers
 │       │   └── NodeRedServerChildProcess.js # Runs inside each forked worker
+│       ├── commandLine/
+│       │   └── CommandLineService.js  # CLI parameter parser & shortcut window launcher
 │       ├── electron/
 │       │   ├── ElectronWindow.js      # Opens arbitrary BrowserWindows
 │       │   ├── electronTray.js        # System-tray icon & menu
@@ -143,7 +146,7 @@ Node-RED-Desktop/
 
 Startup sequence:
 1. `app.whenReady()` — Electron is ready.
-2. `windowMain()` — Enforces single-instance lock; registers `second-instance` handler.
+2. `windowMain()` — Enforces single-instance lock; registers `second-instance` handler (handles CLI parameters, window focus, and `startupProjectWindow` fallback).
 3. Dynamically imports (ESM `await import(...)`) all services: redundancy dispatcher, IPC handlers, Logger, Settings_file.
 4. `Settings_file.initCheckFile()` — Creates `Node-RED/settings.json` with defaults if missing; updates absolute `userDir` / `StaticPatch` paths for all projects.
 5. `redundancy()` — Decides whether to start all workers immediately or wait for heartbeat logic.
@@ -370,6 +373,9 @@ Singleton. Generates `WinSW/WinSW.xml` and invokes `WinSW.exe install` / `net st
 ### `ElectronWindow` (`electron/services/electron/ElectronWindow.js`)
 Singleton. Opens `BrowserWindow` instances by URL or local file path.
 
+### `CommandLineService` (`electron/services/commandLine/CommandLineService.js`)
+Singleton. Parses executable CLI parameters (`--project`, `--mode`, `--fullscreen`, `--start`, `--stop`), checks background server connectivity, controls background worker execution, and launches project windows for desktop shortcuts.
+
 ---
 
 ## 8. Redundancy System
@@ -529,7 +535,7 @@ Always prefix with the HTTP verb followed by `:`.
 
 ## 13. Important Constraints & Gotchas
 
-1. **Single-instance lock** — `windowMain.js` calls `app.requestSingleInstanceLock()`. If the app is already running, the second instance quits immediately. Do not bypass this.
+1. **Single-instance lock** — `windowMain.js` calls `app.requestSingleInstanceLock({ argv: process.argv })`. If the app is already running, the second instance exits immediately with `app.exit(0)`. In the primary instance, `second-instance` receives the forwarded arguments and handles them: if `--project` CLI parameters are present, it opens the requested project window; if launched without parameters, it focuses existing windows or opens `settings.app.startupProjectWindow` if no user window is open. Do not bypass this.
 
 2. **ESM dynamic imports in main process** — Services are loaded with `await import()` inside the `start()` function in `main.js` to avoid issues with Electron ESM top-level await. Follow this pattern for new services.
 
@@ -558,3 +564,60 @@ Always prefix with the HTTP verb followed by `:`.
 11. **Node-RED bundled in `node_modules`** — The packaged `node_modules/node-red` is what ships inside the `.asar`. The child process requires the Node.js binary bundled with Electron. `app.getPath('exe')` points to the Electron-wrapped Node.js binary.
 
 12. **Default build command** — Always use `npm run build64` as the default command to build and package the project for testing and validation.
+
+---
+
+## 14. Command-Line Parameters & Desktop Shortcuts
+
+The application supports command-line parameters passed to the Electron executable (`NodeRedDesktop.exe` or `electron .`). This feature is primarily designed to create desktop shortcuts that open a dedicated editor or dashboard window for a specific Node-RED project while the runtime is already running in the background (as a Windows service via WinSW or in the system tray).
+
+### Supported Parameters
+
+| Parameter | Type / Values | Default | Description |
+|---|---|---|---|
+| `--project <val>` | `string` (name, ID, or index) | `null` | The project identifier in `settings.json`. Supports exact name, case-insensitive name, UUID, or index format (e.g. `project0` or `0` resolves to the first project). If the name is not matched, it falls back to the first available project. |
+| `--mode <val>` | `"dashboard"` \| `"editor"` (or `"admin"`) | `null` | Determines which URL to open: `"dashboard"` opens `UrlDashboard`, `"editor"` (or `"admin"`) opens `UrlAdmin`. If omitted and `--start` is passed, the project worker is started in background **without opening any window**. |
+| `--fullscreen [val]` | `boolean` (`true` \| `false` \| `1` \| `0`) | `false` | When `true`, opens the BrowserWindow in fullscreen mode. When `false` (default), opens the window maximized. Specifying `--fullscreen` without a value defaults to `true`. |
+| `--start [val]` | `boolean` (`true` \| `false` \| `1` \| `0`) | `false` | **Worker startup rule**: Initiates the project worker. If passed with `--mode`, starts the worker (if stopped) and opens the window — or if already running, simply opens the window. If passed **without** `--mode`, starts the worker in background without opening any window. If omitted or `false` when the project is stopped, displays `"project not start"` and does not start the worker. |
+| `--stop [val]` | `boolean` (`true` \| `false` \| `1` \| `0`) | `false` | **Worker stop rule**: Halts the specified project worker (`ChildProcessManagerRED.stopWorker`) in the background and does **not** open any window. |
+
+### Syntax Variations Supported
+
+All parameters support standard CLI formats:
+- Space-separated: `--project "project0" --mode dashboard --fullscreen true --start`
+- Start worker only (no window): `--project "project0" --start`
+- Stop worker only (no window): `--project "project0" --stop`
+- Equals sign: `--project=project0 --mode=dashboard --fullscreen=true --start=true`
+- Single dash: `-project project0 -mode dashboard -fullscreen true -start`
+- Flag style for booleans: `--fullscreen --start --stop` (evaluates to `true`)
+- Values with surrounding quotes are automatically stripped: `--project "\"Main\""` -> `"Main"`
+
+### Business Rules & Architecture Flow
+
+1. **Background Service Detection & Windowless Control:**
+   - **Stop Action (`--stop`):** If `--stop` (or `--stop true`) is passed, `CommandLineService` halts the project worker via `ChildProcessManagerRED.stopWorker(project.id, project.name)`, logs the action, and exits without opening any window.
+   - **Start Only Action (`--project ... --start` without `--mode`):** If `--start` is passed without `--mode`, `CommandLineService` initiates the project worker (if not already running) and exits without opening any window.
+   - **Start with Window (`--project ... --mode <dashboard|editor> [--start]`):**
+     - Checks if the project's port/URL is already responding.
+     - If Node-RED is already responding: simply opens the `BrowserWindow` directly without restarting or duplicating workers (even if `--start` is passed).
+     - If Node-RED is **not** responding:
+       - If `--start` was passed: starts the worker via `ChildProcessManagerRED.starWorker(...)` and opens the window.
+       - If `--start` was omitted or `false`: displays `"project not start"` (via `dialog.showMessageBoxSync` and `Logger.info`) and aborts without opening a blank window.
+
+2. **Single-Instance Lock Behavior (`windowMain.js`):**
+   - When the user launches a shortcut while the application is already running in the tray/desktop:
+     - The second instance forwards `process.argv` via `app.requestSingleInstanceLock({ argv: process.argv })`.
+     - The second instance immediately exits cleanly via `app.exit(0)`.
+     - The primary running instance catches the `second-instance` event, parses the forwarded `argv`, and opens the requested project window.
+     - The window is brought to the front with `restore()`, `focus()`, and `moveTop()`.
+
+3. **Initial Startup Behavior (`main.js`):**
+   - If the application is launched from cold start with `--project`:
+     - System tray (`electronTray()`) and background redundancy (`redudancy()`) are initialized as normal.
+     - `ChildProcessManagerRED.disableStartupWindow()` is called to prevent duplicate windows from popping up alongside the requested shortcut project window.
+     - `CommandLineService.handleArgs(process.argv)` is executed to open the target project window.
+
+4. **Executable Click Without Parameters (Second-Instance Rule):**
+   - When the user launches `NodeRedDesktop.exe` without any CLI parameters while an instance is already running:
+     - **If any user window is already open:** Restores, shows, focuses, and brings the open window(s) to the front (`win.restore()`, `win.show()`, `win.focus()`, `win.moveTop()`). Offscreen helper windows (such as `top.icons`) are excluded from this check.
+     - **If no user window is open (app running purely in background / tray):** Reads the current `settings.json` and opens the window configured in `settings.app.startupProjectWindow` (`url`, `fullscreen`), ensuring the worker for `startupProjectWindow.id` is started if needed.
