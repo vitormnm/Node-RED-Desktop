@@ -69,9 +69,6 @@ class ElectronWindow {
             winde.webContents.openDevTools();
         }
 
-        winde.loadURL(iURL);
-        return winde;
-
         // Captures when the page attempts to prevent unloading
         winde.webContents.on("will-prevent-unload", (event) => {
             const choice = dialog.showMessageBoxSync(winde, {
@@ -85,6 +82,9 @@ class ElectronWindow {
                 winde.destroy();
             }
         });
+
+        winde.loadURL(iURL);
+        return winde;
     }
 
     async BrowserWindow(iConfig, iFile , iFileParameter) {
