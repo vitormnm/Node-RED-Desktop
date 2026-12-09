@@ -11,6 +11,7 @@ const routes = [
     children: [
       { path: 'projects', name: 'projects', meta: { title: "Projects" }, component: () => import('../pages/Projects.vue') },
       { path: 'settings', name: 'settings', meta: { title: "Settings" }, component: () => import('../pages/Settings.vue') },
+      { path: 'transfer', name: 'transfer', meta: { title: 'Import / Export' }, component: () => import('../pages/Transfer.vue') },
       { path: 'tab3', name: 'tab3', meta: { title: "Tab 3" }, component: () => import('../pages/Tab3.vue') },
     ]
   }

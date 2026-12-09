@@ -7,6 +7,7 @@ import electronTray from "./services/electron/electronTray.js";
 import windowMain from "./services/electron/windowMain.js";
 import Settings_file from "./services/Settings_file.js";
 import CommandLineService from "./services/commandLine/CommandLineService.js";
+import ProjectTransfer from "./services/ProjectTransfer.js";
 
 import { fileURLToPath } from 'url';
 async function start() {
@@ -21,6 +22,7 @@ async function start() {
   const { default: redudancy } = await import("./services/redundancy/redundacy.js");
   const { registerProjectRoutes } = await import("./ipc-handlers/project.js");
   const { registerSettingsRoutes } = await import("./ipc-handlers/settings.js");
+  const { registerTransferRoutes } = await import("./ipc-handlers/transfer.js");
   const { default: Logger } = await import("./services/Logger.js");
 
   Logger.info("starting application");
@@ -39,6 +41,7 @@ async function start() {
   //Controllers view config
   registerProjectRoutes();
   registerSettingsRoutes();
+  registerTransferRoutes();
 
   // Always initialize system tray for the application
   await electronTray();
@@ -66,8 +69,16 @@ app.on("certificate-error", (event, webContents, url, error, certificate, callba
 start();
 
 // eventos
-app.on("before-quit", () => {
-  process.exit();
+let quitReady = false;
+app.on("before-quit", (event) => {
+  if (quitReady) return;
+  event.preventDefault();
+  if (app.isQuittingTransfers) return;
+  app.isQuittingTransfers = true;
+  ProjectTransfer.shutdown().finally(() => {
+    quitReady = true;
+    app.quit();
+  });
 });
 
 process.on("exit", () => {
