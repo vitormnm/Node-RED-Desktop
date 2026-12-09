@@ -56,7 +56,7 @@ Supported platforms: Windows 10/11 x64, Ubuntu LTS x64.
 | Node-RED runtime | node-red | 5.0.x |
 | Password hashing | bcryptjs | (transitive) |
 | Packaging | @electron/packager | 20.x |
-| Windows service wrapper | WinSW (binary in `WinSW/`) | bundled |
+| Windows service wrapper | WinSW (binary in `bin/WinSW/`) | bundled |
 
 **Module system:** The entire project uses **ES Modules** (`"type": "module"` in `package.json`). This includes the Electron main process. Do **not** use `require()` unless working in a legacy file (e.g., `HomeScreen_settings.js` or `SaveProjectZip.js` which are not yet migrated).
 
@@ -126,7 +126,9 @@ Node-RED-Desktop/
 │       └── notify.js           # Helper that emits global notification events
 ├── installer/
 │   └── Node-Red-Installer.iss  # Inno Setup script for Windows installer
-├── WinSW/                      # WinSW binary + generated XML config (runtime)
+├── bin/                        # External binaries copied beside the packaged executable
+│   ├── WinSW/                  # WinSW binary + generated XML config (runtime)
+│   └── 7zip/                   # 7-Zip executable and DLLs
 ├── build/                      # electron-packager output (gitignored at runtime)
 ├── dist/                       # Vite production build output
 ├── public/                     # Static assets served by Vite dev server
@@ -252,7 +254,7 @@ This file is created automatically on first launch with sensible defaults by `Se
 {
   "app": {
     "name": "Node-RED Desktop2",
-    "version": "2.0.0",
+    "version": "<package.json version>", // Synchronized from app.getVersion() at startup
     "startupProjectWindow": {
       "enabled": true,        // Auto-open a browser window on startup
       "fullscreen": false,
@@ -368,7 +370,7 @@ Singleton. Uses `bcryptjs` with 10 salt rounds. Preserves already-hashed passwor
 Singleton. Reads the last N lines (default 120, UI uses 150) from the most recently modified `YYYYMMDD_log_nodered.txt` in `<userDir>/logs/`.
 
 ### `WinSW` (`electron/services/winSW/WinSW.js`)
-Singleton. Generates `WinSW/WinSW.xml` and invokes `WinSW.exe install` / `net start` / `net stop` / `SC DELETE` to manage the Windows service.
+Singleton. Generates `bin/WinSW/WinSW.xml` and invokes `WinSW.exe install` / `net start` / `net stop` / `SC DELETE` to manage the Windows service.
 
 ### `ElectronWindow` (`electron/services/electron/ElectronWindow.js`)
 Singleton. Opens `BrowserWindow` instances by URL or local file path.
@@ -407,7 +409,7 @@ The redundancy system allows two separate machines (or processes) to provide hig
 
 ## 9. Windows Service Integration (WinSW)
 
-The `WinSW/` directory ships with `WinSW.exe` (WinSW v2.12.0). The `WinSW.js` service:
+The `bin/WinSW/` directory ships with `WinSW.exe` (WinSW v2.12.0). The `WinSW.js` service:
 1. Writes a `WinSW.xml` config pointing to the app's `.exe` with configured `startMode`, `onFailureAction`, and log rotation settings.
 2. Supports WinSW v2.12.0 log modes:
    - `roll` (default): Rolls logs on startup.
@@ -473,7 +475,7 @@ npm run build64
 This:
 1. Runs `vite build`.
 2. Runs `electron-packager` → outputs to `build/NodeRedDesktop-win32-x64/`.
-3. Copies `WinSW/` into the package directory.
+3. Copies `bin/` into the package directory, outside the ASAR archive.
 
 The packaged app excludes `src/`, and the `vue`, `vite`, `vue-router` packages from `node_modules` (they are bundled by Vite into `dist/`).
 
@@ -621,3 +623,15 @@ All parameters support standard CLI formats:
    - When the user launches `NodeRedDesktop.exe` without any CLI parameters while an instance is already running:
      - **If any user window is already open:** Restores, shows, focuses, and brings the open window(s) to the front (`win.restore()`, `win.show()`, `win.focus()`, `win.moveTop()`). Offscreen helper windows (such as `top.icons`) are excluded from this check.
      - **If no user window is open (app running purely in background / tray):** Reads the current `settings.json` and opens the window configured in `settings.app.startupProjectWindow` (`url`, `fullscreen`), ensuring the worker for `startupProjectWindow.id` is started if needed.
+
+## 15. Project and Settings Transfer
+
+The **Import / Export** tab uses `electron/services/ProjectTransfer.js` through routes in `electron/ipc-handlers/transfer.js`. The service uses Windows `bin/7zip/7za.exe`. The `.nrd` file is a ZIP containing `settings.json` and selected project directories under `projects/<project-id>/`. Project files can contain credentials and other sensitive data.
+
+Export selects projects and the redundancy, service, and startupProjectWindow sections independently. The service stages the chosen project directories and archives only selected settings. Import validates and extracts the archive into temporary staging, then compares projects by ID or case-insensitive name and each available settings section against current settings. The review shows current and incoming values and allows individual selections, initially unchecked.
+
+Export follows project symbolic links and Windows junctions, copying their targets into the archive as ordinary files and directories, including targets outside the project. Links are not recreated on import. Circular directory links are skipped and shown to the user after export.
+
+On confirmation, the service checks that the archive and current settings have not changed since review. Existing running projects must be stopped before replacement. The service stages replacements and retains temporary backups until settings are saved; failures attempt to restore the old folders. Imported paths are recalculated for the local installation. Redundancy changes require an application restart; service configuration requires reinstallation of the Windows service. Imported projects remain stopped until started separately. The bundled 7-Zip is Windows-only.
+
+Transfer progress is sent to the initiating renderer through the `transfer:progress` IPC event. The displayed percentage combines transfer stages; 7-Zip provides compression and extraction progress. On normal application shutdown, active transfers are canceled, 7-Zip is stopped, and the application waits for cleanup or import rollback before exiting. A forced process termination or power loss cannot perform this cleanup.

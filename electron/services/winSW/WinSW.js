@@ -16,7 +16,7 @@ class WinSW {
       await this.#writeConfigXML();
 
       const diretorioExecucao = path.dirname(app.getPath('exe'));
-      const WinSWFile = path.join(diretorioExecucao, 'WinSW', 'WinSW.exe');
+      const WinSWFile = path.join(diretorioExecucao, 'bin', 'WinSW', 'WinSW.exe');
 
       const { stdout, stderr } = await execAsync(`"${WinSWFile}" "install"`);
 
@@ -117,7 +117,7 @@ class WinSW {
 
     const diretorioExecucao = path.dirname(app.getPath('exe'));
     const appDiretorio = app.getPath('exe');
-    const WinSWFile = path.join(diretorioExecucao, 'WinSW', 'WinSW.xml');
+    const WinSWFile = path.join(diretorioExecucao, 'bin', 'WinSW', 'WinSW.xml');
 
     const config_xml = `
         <service>

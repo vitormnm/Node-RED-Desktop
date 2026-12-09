@@ -5,6 +5,7 @@
         <v-tabs density="compact" class="ma-0 pa-0">
           <v-tab :to="{ name: 'projects' }" replace>PROJECTS</v-tab>
           <v-tab :to="{ name: 'settings' }" replace>SETTINGS</v-tab>
+          <v-tab v-if="isWindows" :to="{ name: 'transfer' }" replace>IMPORT / EXPORT</v-tab>
         </v-tabs>
       </div>
 
@@ -16,6 +17,7 @@
 </template>
 
 <script setup>
+const isWindows = window.api?.isWindows?.() === true;
 </script>
 
 <style scoped>

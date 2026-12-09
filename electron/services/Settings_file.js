@@ -33,6 +33,7 @@ class Settings_file {
 
   async writePatchProject() {
     const settings_file = await this.getFile();
+    settings_file.app.version = app.getVersion();
 
     settings_file.projects.forEach(element => {
       const project_name = element.name;
@@ -186,7 +187,7 @@ class Settings_file {
       const content = {
         app: {
           name: "Node-RED Desktop2",
-          version: "2.0.0",
+          version: app.getVersion(),
           theme: "dark",
           startupProjectWindow: {
             enabled: true,
